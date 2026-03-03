@@ -1,15 +1,18 @@
 import speech_recognition as sr
 import threading
 import string
+import os
 
 r = sr.Recognizer()
+stop_recording = False
+spoken_text = ""
 
-# ===== DATASET (Auto Order) =====
-dataset = [
-    "Today was a productive day I finished my tasks early and I felt proud of my progress",
-    "Learning takes time and patience but consistent effort leads to improvement",
-    "Success does not happen overnight it requires discipline and dedication"
-]
+# ===== FILE PATH =====
+txt_path = "dataset/sample1.txt"
+
+# ===== LOAD EXPECTED TEXT =====
+with open(txt_path, "r", encoding="utf-8") as f:
+    expected_text = f.read().strip()
 
 def clean_text(text):
     text = text.lower()
@@ -17,67 +20,51 @@ def clean_text(text):
     text = " ".join(text.split())
     return text.split()
 
-def listen_continuous():
+def listen_manual():
     global spoken_text, stop_recording
-
     with sr.Microphone() as source:
         r.adjust_for_ambient_noise(source, duration=0.5)
-        print("\nRecording... Start reading.\n")
-
+        print("\nRecording... Start reading. Press ENTER when done.\n")
         while not stop_recording:
             try:
-                audio = r.listen(source)
+                audio = r.listen(source, timeout=None)  # **manual stop only**
                 text = r.recognize_google(audio)
                 spoken_text += " " + text
-            except:
+            except sr.UnknownValueError:
                 pass
+            except sr.RequestError as e:
+                print("Request error:", e)
 
 def compute_score(expected_text, spoken_text):
     expected_words = clean_text(expected_text)
     spoken_words = clean_text(spoken_text)
 
-    correct = 0
-    for i in range(min(len(expected_words), len(spoken_words))):
-        if expected_words[i] == spoken_words[i]:
-            correct += 1
+    correct = sum(1 for i in range(min(len(expected_words), len(spoken_words)))
+                  if expected_words[i] == spoken_words[i])
 
     accuracy = (correct / len(expected_words)) * 100
     return round(accuracy, 2)
 
 # ===== MAIN =====
-print("========== READING ASSESSMENT ==========\n")
+print("========== READING TEST ==========\n")
+print("READ THIS:\n")
+print(expected_text)
 
-paragraph_scores = []
+spoken_text = ""
+stop_recording = False
 
-for index, paragraph in enumerate(dataset, start=1):
+input("\nPress ENTER to start recording...")
 
-    print(f"\n--- PARAGRAPH {index} ---")
-    print("\nREAD THIS:\n")
-    print(paragraph)
+thread = threading.Thread(target=listen_manual)
+thread.start()
 
-    spoken_text = ""
-    stop_recording = False
+input("\nPress ENTER to stop recording...\n")
+stop_recording = True
+thread.join()
 
-    input("\nPress ENTER to start recording...")
+print("\nTranscript:")
+print(spoken_text.strip())
 
-    thread = threading.Thread(target=listen_continuous)
-    thread.start()
-
-    input("Press ENTER to stop recording...\n")
-    stop_recording = True
-    thread.join()
-
-    print("\nTranscript:")
-    print(spoken_text.strip())
-
-    score = compute_score(paragraph, spoken_text)
-    paragraph_scores.append(score)
-
-    print(f"Paragraph {index} Score: {score}%")
-
-# ===== FINAL RESULTS =====
-average_score = sum(paragraph_scores) / len(paragraph_scores)
-
-print("\n========== FINAL RESULTS ==========")
-print("Paragraph Scores:", paragraph_scores)
-print("Final Average Score: {:.2f}%".format(average_score))
+score = compute_score(expected_text, spoken_text)
+print("\n========== RESULT ==========")
+print("Score:", score, "%")
