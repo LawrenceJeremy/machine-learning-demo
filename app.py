@@ -2,9 +2,23 @@ import sounddevice as sd
 import numpy as np
 import scipy.io.wavfile as wavfile
 import speech_recognition as sr
+import os
 
 fs = 16000  # sampling rate
 r = sr.Recognizer()
+
+# Path sa txt file
+txt_file = os.path.join("dataset", "sample.txt")
+
+# Load and display text
+if os.path.exists(txt_file):
+    with open(txt_file, "r", encoding="utf-8") as f:
+        text_to_read = f.read()
+    print("===== Text to Read =====")
+    print(text_to_read)
+    print("========================\n")
+else:
+    print(f"File {txt_file} not found.\n")
 
 while True:
     input("Press Enter to start recording...")
@@ -23,7 +37,9 @@ while True:
         with sr.AudioFile("temp.wav") as source:
             audio = r.record(source)
             text = r.recognize_google(audio)
-            print("You said:", text)
+            print("===== Transcription =====")
+            print(text)
+            print("========================\n")
     except sr.UnknownValueError:
         print("Could not understand audio")
     except sr.RequestError as e:
